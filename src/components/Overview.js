@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../supabase';
-import { AlertTriangle, CheckCircle, Package, Tag, Truck, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle, ChevronDown, ChevronUp, Camera, Package, Plus, Tag, Truck, X } from 'lucide-react';
 import { createPortal } from 'react-dom';
+import { uploadImage } from '../lib/uploadHelper';
 import {
   calculateSentShippingTotal,
   formatQuantityTotal,
@@ -33,11 +34,19 @@ function Overview() {
   const [activeShippings, setActiveShippings] = useState([]);
   const [shippingCustomerFilter, setShippingCustomerFilter] = useState('');
   const [shippingStatusFilter, setShippingStatusFilter] = useState('');
+  const [isLowStockExpanded, setIsLowStockExpanded] = useState(false);
 
   const [showModal, setShowModal] = useState(null);
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [formData, setFormData] = useState({ quantity: '', recorder: 'của mình' });
   const [isProcessing, setIsProcessing] = useState(false);
+  const [showShippingModal, setShowShippingModal] = useState(false);
+  const [isShippingSaving, setIsShippingSaving] = useState(false);
+  const [shippingForm, setShippingForm] = useState({ product_name: '', quantity: '', buyer_id: '', notes: '', image_url: '' });
+  const [materialRows, setMaterialRows] = useState([{ product_id: '', qty: '' }]);
+  const [materialSearch, setMaterialSearch] = useState('');
+  const [shippingImageFile, setShippingImageFile] = useState(null);
+  const [shippingImagePreview, setShippingImagePreview] = useState(null);
 
   useEffect(() => {
     fetchData();
@@ -106,6 +115,76 @@ function Overview() {
     const newStatus = !product.is_low_stock;
     const { error } = await supabase.from('products').update({ is_low_stock: newStatus }).eq('id', product.id);
     if (!error) fetchData();
+  };
+
+  const resetShippingForm = () => {
+    setShippingForm({ product_name: '', quantity: '', buyer_id: '', notes: '', image_url: '' });
+    setMaterialRows([{ product_id: '', qty: '' }]);
+    setMaterialSearch('');
+    setShippingImageFile(null);
+    setShippingImagePreview(null);
+  };
+
+  const openShippingModal = () => {
+    resetShippingForm();
+    setShowShippingModal(true);
+  };
+
+  const addMaterialRow = () => {
+    setMaterialRows([...materialRows, { product_id: '', qty: '' }]);
+  };
+
+  const updateMaterialRow = (index, field, value) => {
+    const newRows = [...materialRows];
+    newRows[index][field] = value;
+    setMaterialRows(newRows);
+  };
+
+  const removeMaterialRow = (index) => {
+    if (materialRows.length > 1) {
+      setMaterialRows(materialRows.filter((_, i) => i !== index));
+    }
+  };
+
+  const handleSaveShipping = async (e) => {
+    e.preventDefault();
+    setIsShippingSaving(true);
+
+    let finalImageUrl = shippingForm.image_url;
+    if (shippingImageFile) {
+      const uploadedUrl = await uploadImage(shippingImageFile);
+      if (uploadedUrl) finalImageUrl = uploadedUrl;
+    }
+
+    const materialsData = materialRows.filter(row => row.product_id).map(row => {
+      const product = products.find(p => p.id.toString() === row.product_id.toString());
+      return {
+        product_id: row.product_id,
+        product_name: product?.name || '?',
+        quantity: row.qty
+      };
+    });
+
+    const { error } = await supabase.from('transactions').insert([{
+      product_name: shippingForm.product_name,
+      type: 'shipping',
+      quantity: shippingForm.quantity,
+      buyer_id: shippingForm.buyer_id || null,
+      notes: shippingForm.notes,
+      image_url: finalImageUrl,
+      materials: materialsData,
+      status: 'tiếp nhận',
+      date: toLocalDbTimestamp()
+    }]);
+
+    if (!error) {
+      setShowShippingModal(false);
+      resetShippingForm();
+      fetchData();
+    } else {
+      alert('Lỗi: ' + error.message);
+    }
+    setIsShippingSaving(false);
   };
 
   const smartUpdateQuantity = (current, delta, isAdd) => {
@@ -258,11 +337,23 @@ function Overview() {
 
       {lowStock.length > 0 && (
         <section style={{ marginBottom: '3rem' }}>
-          <h2 style={{ marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '10px', color: '#ef4444' }}>
-            <AlertTriangle size={24} /> Danh sách hàng gần hết
-          </h2>
+          <div style={{ marginBottom: isLowStockExpanded ? '1.5rem' : '0', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+            <h2 style={{ display: 'flex', alignItems: 'center', gap: '10px', color: '#ef4444', margin: 0 }}>
+              <AlertTriangle size={24} /> Danh sách hàng gần hết
+            </h2>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => setIsLowStockExpanded(value => !value)}
+              style={{ background: '#fff1f2', color: '#ef4444', display: 'flex', alignItems: 'center', gap: '6px' }}
+              aria-expanded={isLowStockExpanded}
+            >
+              {isLowStockExpanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+              {isLowStockExpanded ? 'Thu gọn' : 'Mở rộng'}
+            </button>
+          </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '1rem' }}>
+          {isLowStockExpanded && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '1rem' }}>
             {lowStock.map(product => (
               <div key={`low-${product.id}`} className="card" style={{ border: '1px solid #fee2e2', background: '#fffafb' }}>
                 <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
@@ -287,15 +378,19 @@ function Overview() {
                 </div>
               </div>
             ))}
-          </div>
+          </div>}
         </section>
       )}
 
-      {activeShippings.length > 0 && (
-        <section style={{ marginBottom: '3rem' }}>
-          <h2 style={{ marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '10px', color: '#8b5cf6' }}>
-            <Truck size={24} /> Danh sách hàng đang xử lý (Gửi)
-          </h2>
+      <section style={{ marginBottom: '3rem' }}>
+          <div style={{ marginBottom: '1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
+            <h2 style={{ display: 'flex', alignItems: 'center', gap: '10px', color: '#8b5cf6', margin: 0 }}>
+              <Truck size={24} /> Danh sách hàng đang xử lý (Gửi)
+            </h2>
+            <button type="button" className="btn btn-primary" onClick={openShippingModal}>
+              <Plus size={18} style={{ marginRight: '8px' }} /> Tạo đơn gửi mới
+            </button>
+          </div>
 
           <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '1rem' }}>
             <div className="card" style={{ padding: '0.5rem 1rem', display: 'flex', alignItems: 'center', gap: '10px', flex: '1 1 240px', minHeight: '45px', margin: 0 }}>
@@ -412,7 +507,68 @@ function Overview() {
               Không có hàng gửi phù hợp với bộ lọc hiện tại.
             </div>
           )}
-        </section>
+      </section>
+
+      {showShippingModal && createPortal(
+        <div className="modal-overlay">
+          <div className="modal-container" style={{ maxWidth: '600px' }} onClick={e => e.stopPropagation()}>
+            <button className="modal-close" onClick={() => setShowShippingModal(false)}><X size={20} /></button>
+            <h2 style={{ marginBottom: '1.5rem' }}>Tạo đơn gửi sản phẩm hoàn chỉnh</h2>
+
+            <form onSubmit={handleSaveShipping}>
+              <div style={{ display: 'grid', gridTemplateColumns: '140px 1fr', gap: '1.5rem', marginBottom: '1rem' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <label>Ảnh sản phẩm</label>
+                  <div
+                    onClick={() => document.getElementById('overview-shipping-image').click()}
+                    style={{ width: '140px', height: '140px', border: '2px dashed var(--border)', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', background: '#f8fafc', overflow: 'hidden' }}
+                  >
+                    {shippingImagePreview ? (
+                      <img src={shippingImagePreview} alt="" referrerPolicy="no-referrer" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    ) : (
+                      <div style={{ textAlign: 'center' }}><Camera size={24} color="var(--text-muted)" /><div style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>Chụp ảnh</div></div>
+                    )}
+                  </div>
+                  <input id="overview-shipping-image" type="file" accept="image/*" style={{ display: 'none' }} onChange={e => {
+                    const file = e.target.files[0];
+                    if (file) { setShippingImageFile(file); setShippingImagePreview(URL.createObjectURL(file)); }
+                  }} />
+                  <p style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textAlign: 'center' }}>Tự động nén về &lt; 100KB</p>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                  <div>
+                    <label>Tên sản phẩm gửi đi</label>
+                    <input required type="text" placeholder="Tên bộ quần áo, đơn hàng..." value={shippingForm.product_name} onChange={e => setShippingForm({ ...shippingForm, product_name: e.target.value })} />
+                  </div>
+                  <div className="grid grid-2" style={{ gap: '10px' }}>
+                    <div>
+                      <label>Số lượng gửi</label>
+                      <input required type="text" placeholder="VD: 100 bộ..." value={shippingForm.quantity} onChange={e => setShippingForm({ ...shippingForm, quantity: e.target.value })} />
+                    </div>
+                    <div>
+                      <label>Khách hàng (Người nhận)</label>
+                      <select required value={shippingForm.buyer_id} onChange={e => setShippingForm({ ...shippingForm, buyer_id: e.target.value })}>
+                        <option value="">Chọn khách hàng...</option>
+                        {customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                      </select>
+                    </div>
+                  </div>
+                  <div>
+                    <label>Ghi chú vận đơn</label>
+                    <textarea rows="2" placeholder="Quy cách đóng gói, vận chuyển..." value={shippingForm.notes} onChange={e => setShippingForm({ ...shippingForm, notes: e.target.value })} style={{ height: '60px' }} />
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ marginTop: '1.5rem', display: 'flex', gap: '10px' }}>
+                <button type="button" className="btn" style={{ flex: 1, background: '#f1f5f9' }} onClick={() => setShowShippingModal(false)}>Hủy</button>
+                <button type="submit" className="btn btn-primary" style={{ flex: 2 }} disabled={isShippingSaving}>{isShippingSaving ? 'Đang xử lý...' : 'Xác nhận tạo vận đơn'}</button>
+              </div>
+            </form>
+          </div>
+        </div>,
+        document.body
       )}
 
       {showModal && createPortal(

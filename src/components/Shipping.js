@@ -606,78 +606,7 @@ function Shipping() {
                 </div>
               </div>
 
-              {/* Danh sách hàng hóa (nguyên liệu) */}
-              <div style={{ background: '#f8fafc', padding: '0.75rem 1rem', borderRadius: '12px', border: '1px solid var(--border)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-                  <label style={{ fontSize: '0.8125rem', fontWeight: '700', color: 'var(--primary)', margin: 0 }}>Nguyên liệu sử dụng (Hàng hóa)</label>
-                  <button type="button" className="btn btn-primary" onClick={addMaterialRow} style={{ padding: '2px 8px', fontSize: '0.7rem' }}>
-                    <Plus size={12} style={{ marginRight: '4px' }} /> Thêm hàng
-                  </button>
-                </div>
-
-                <div className="search-box" style={{ marginBottom: '0.75rem', background: 'white', border: '1px solid var(--border)', borderRadius: '8px', padding: '2px 10px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <Search size={14} color="var(--text-muted)" />
-                  <input
-                    type="text"
-                    placeholder="Tìm nhanh hàng theo tag..."
-                    value={materialSearch}
-                    onChange={e => setMaterialSearch(e.target.value)}
-                    style={{ border: 'none', background: 'transparent', padding: '4px 0', width: '100%', fontSize: '0.8125rem', outline: 'none' }}
-                  />
-                  {materialSearch && (
-                    <button type="button" onClick={() => setMaterialSearch('')} style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', display: 'flex', alignItems: 'center' }}>
-                      <X size={12} />
-                    </button>
-                  )}
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '150px', overflowY: 'auto', paddingRight: '4px' }}>
-                  {materialRows.map((row, index) => (
-                    <div key={index} style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-                      <select
-                        style={{ flex: 2, padding: '4px 8px' }}
-                        value={row.product_id}
-                        onChange={e => updateMaterialRow(index, 'product_id', e.target.value)}
-                      >
-                        <option value="">Chọn hàng hóa...</option>
-                        {products
-                          .filter(p => {
-                            if (!materialSearch.trim()) return true;
-                            if (row.product_id?.toString() === p.id.toString()) return true;
-
-                            const searchTerms = materialSearch.toLowerCase().split(/[\s,]+/).filter(t => t.length > 0);
-                            const pTags = (p.tags || []).map(t => t.toLowerCase());
-
-                            return searchTerms.every(term =>
-                              pTags.some(tag => tag.includes(term))
-                            );
-                          })
-                          .map(p => (
-                            <option key={p.id} value={p.id}>
-                              {p.name} (#{p.id}) {p.tags?.length > 0 ? `[${p.tags.join(', ')}]` : ''}
-                            </option>
-                          ))
-                        }
-                      </select>
-                      <input
-                        style={{ flex: 1, padding: '4px 8px' }}
-                        type="text"
-                        placeholder="SL/ĐV"
-                        value={row.qty}
-                        onChange={e => updateMaterialRow(index, 'qty', e.target.value)}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => removeMaterialRow(index)}
-                        style={{ padding: '4px', color: '#ef4444', background: 'transparent', border: 'none', cursor: 'pointer' }}
-                      >
-                        <X size={16} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
+              
               <div style={{ marginTop: '1.25rem', display: 'flex', gap: '10px' }}>
                 <button type="button" className="btn" style={{ flex: 1, background: '#f1f5f9' }} onClick={() => setShowModal(false)}>Hủy</button>
                 <button type="submit" className="btn btn-primary" style={{ flex: 2 }} disabled={loading}>{loading ? 'Đang xử lý...' : (editingId ? 'Lưu thay đổi' : 'Xác nhận tạo vận đơn')}</button>
