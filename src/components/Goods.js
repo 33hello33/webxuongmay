@@ -291,20 +291,22 @@ function Goods() {
     if (filterDate) result = result.filter(p => p.created_at && format(new Date(p.created_at), 'yyyy-MM-dd') === filterDate);
     if (filterBuyer) result = result.filter(p => p.buyer?.toLowerCase().trim() === filterBuyer);
     if (searchQuery.trim()) {
-      const searchTerms = searchQuery.toLowerCase().split(/[\s,]+/).filter(t => t.length > 0);
+      const searchTerms = searchQuery.toLowerCase().split(/[\s,]+/).filter(Boolean);
+      const includeTerms = searchTerms.filter(term => !term.startsWith('-') || term.length === 1);
+      const excludeTerms = searchTerms.filter(term => term.startsWith('-') && term.length > 1).map(term => term.slice(1));
       result = result.filter(product => {
         const productTags = (product.tags || []).map(t => t.toLowerCase());
         const description = (product.description || '').toLowerCase();
         const name = (product.name || '').toLowerCase();
         const dateStr = product.created_at ? format(new Date(product.created_at), 'dd/MM/yyyy') : '';
         const lastDateStr = lastModifiedMap[product.id] ? format(new Date(lastModifiedMap[product.id]), 'dd/MM/yyyy HH:mm') : '';
-        return searchTerms.every(term =>
+        const matchesTerm = term =>
           productTags.some(tag => tag.includes(term)) ||
           description.includes(term) ||
           name.includes(term) ||
           dateStr.includes(term) ||
-          lastDateStr.includes(term)
-        );
+          lastDateStr.includes(term);
+        return includeTerms.every(matchesTerm) && !excludeTerms.some(matchesTerm);
       });
     }
     return [...result].sort((a, b) => {
