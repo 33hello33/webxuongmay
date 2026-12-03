@@ -45,6 +45,8 @@ function Shipping() {
   const [sentRangeTo, setSentRangeTo] = useState(getTodayDateValue());
   const [isSentRangeFilterActive, setIsSentRangeFilterActive] = useState(false);
   const [editingId, setEditingId] = useState(null);
+  const [sortBy, setSortBy] = useState('edit');
+  const [sortOrder, setSortOrder] = useState('desc');
 
   // Form state
   const [formData, setFormData] = useState({
@@ -83,6 +85,15 @@ function Shipping() {
   const fetchCustomers = async () => {
     const { data } = await supabase.from('customers').select('*').order('name');
     if (data) setCustomers(data);
+  };
+
+  const handleSort = (field) => {
+    if (sortBy === field) {
+      setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
+    } else {
+      setSortBy(field);
+      setSortOrder('desc');
+    }
   };
 
   const handleFileChange = (e) => {
@@ -259,6 +270,20 @@ function Shipping() {
       materialNames.some(mn => mn.includes(term)) ||
       materialTags.some(mt => mt.includes(term))
     );
+  }).sort((a, b) => {
+    let comparison;
+    if (sortBy === 'id') {
+      comparison = Number(a.id) - Number(b.id);
+    } else {
+      const dateA = parseDbTimestamp(a.edit)?.getTime();
+      const dateB = parseDbTimestamp(b.edit)?.getTime();
+      if (dateA == null || dateB == null) {
+        if (dateA == null && dateB == null) return 0;
+        return dateA == null ? 1 : -1;
+      }
+      comparison = dateA - dateB;
+    }
+    return sortOrder === 'desc' ? -comparison : comparison;
   });
 
   const sentShippingTotal = calculateSentShippingTotal(shippings, sentRangeFrom, sentRangeTo);
@@ -364,9 +389,21 @@ function Shipping() {
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead style={{ background: '#f8fafc', borderBottom: '1px solid var(--border)' }}>
             <tr>
-              <th style={{ textAlign: 'left', padding: '1rem', color: 'var(--text-muted)', fontSize: '0.75rem', textTransform: 'uppercase' }}>ID</th>
+              <th
+                onClick={() => handleSort('id')}
+                aria-sort={sortBy === 'id' ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}
+                style={{ textAlign: 'left', padding: '1rem', color: sortBy === 'id' ? 'var(--primary)' : 'var(--text-muted)', fontSize: '0.75rem', textTransform: 'uppercase', cursor: 'pointer', userSelect: 'none' }}
+              >
+                ID {sortBy === 'id' && (sortOrder === 'desc' ? '↓' : '↑')}
+              </th>
               <th style={{ textAlign: 'left', padding: '1rem', color: 'var(--text-muted)', fontSize: '0.75rem', textTransform: 'uppercase' }}>Sản phẩm / Vận đơn</th>
-              <th style={{ textAlign: 'left', padding: '1rem', color: 'var(--text-muted)', fontSize: '0.75rem', textTransform: 'uppercase' }}>Ngày chỉnh sửa</th>
+              <th
+                onClick={() => handleSort('edit')}
+                aria-sort={sortBy === 'edit' ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}
+                style={{ textAlign: 'left', padding: '1rem', color: sortBy === 'edit' ? 'var(--primary)' : 'var(--text-muted)', fontSize: '0.75rem', textTransform: 'uppercase', cursor: 'pointer', userSelect: 'none' }}
+              >
+                Ngày chỉnh sửa {sortBy === 'edit' && (sortOrder === 'desc' ? '↓' : '↑')}
+              </th>
               <th style={{ textAlign: 'center', padding: '1rem', color: 'var(--text-muted)', fontSize: '0.75rem', textTransform: 'uppercase' }}>Số lượng gửi</th>
               <th style={{ textAlign: 'left', padding: '1rem', color: 'var(--text-muted)', fontSize: '0.75rem', textTransform: 'uppercase' }}>Khách hàng</th>
               <th style={{ textAlign: 'center', padding: '1rem', color: 'var(--text-muted)', fontSize: '0.75rem', textTransform: 'uppercase' }}>Trạng thái</th>

@@ -285,7 +285,7 @@ function BaTam() {
                       {format(new Date(t.date), 'dd/MM/yyyy HH:mm', { locale: vi })}
                     </td>
                     <td style={{ padding: '1rem' }}>
-                      <div style={{ width: '60px', height: '60px', background: '#f1f5f9', borderRadius: '12px', overflow: 'hidden', cursor: 'pointer' }}>
+                      <div style={{ width: '150px', height: '150px', background: '#f1f5f9', borderRadius: '16px', overflow: 'hidden', cursor: 'pointer' }}>
                         {t.products?.image_url ? (
                           <img
                             src={t.products.image_url}
@@ -348,7 +348,7 @@ function BaTam() {
               {filteredTransactions.map(t => (
                 <div key={t.id} className="mobile-table-card">
                   <div style={{ display: 'flex', gap: '12px' }}>
-                    <div style={{ width: '100px', height: '100px', background: '#f1f5f9', borderRadius: '12px', overflow: 'hidden', flexShrink: 0, cursor: 'pointer' }}>
+                    <div style={{ width: '150px', height: '150px', background: '#f1f5f9', borderRadius: '16px', overflow: 'hidden', flexShrink: 0, cursor: 'pointer' }}>
                       {t.products?.image_url && (
                         <img
                           src={t.products.image_url}
